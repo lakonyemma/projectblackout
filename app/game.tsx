@@ -86,9 +86,8 @@ function World({powered,cells,setCells,setStatus,setHint,active,cameraMode,onNav
     const onLook=(event:Event)=>{
       const detail=(event as CustomEvent<{x:number;y:number}>).detail;
       if(!detail)return;
-      camera.rotation.order="YXZ";
-      camera.rotation.y-=detail.x*0.004;
-      camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x-detail.y*0.004,-Math.PI/2+0.08,Math.PI/2-0.08);
+      yaw.current-=detail.x*0.004;
+      pitch.current=THREE.MathUtils.clamp(pitch.current-detail.y*0.004,-Math.PI/2+0.08,Math.PI/2-0.08);
     };
     window.addEventListener("blackout:joystick",onJoystick);
     window.addEventListener("blackout:look",onLook);
@@ -99,18 +98,19 @@ function World({powered,cells,setCells,setStatus,setHint,active,cameraMode,onNav
   },[camera]);
   useFrame((_,delta)=>{
     if(!activeRef.current)return;
-    const dt=Math.min(delta,.05),forward=new THREE.Vector3();
-    camera.getWorldDirection(forward);forward.y=0;forward.normalize();
-    const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize(),move=new THREE.Vector3();
+    const dt=Math.min(delta,.05),forward=new THREE.Vector3(-Math.sin(yaw.current),0,-Math.cos(yaw.current));
+    const right=new THREE.Vector3(Math.cos(yaw.current),0,-Math.sin(yaw.current)),move=new THREE.Vector3();
     if(keys.current.KeyW||keys.current.ArrowUp)move.add(forward);
     if(keys.current.KeyS||keys.current.ArrowDown)move.sub(forward);
     if(keys.current.KeyD||keys.current.ArrowRight)move.add(right);
     if(keys.current.KeyA||keys.current.ArrowLeft)move.sub(right);
     move.addScaledVector(forward,joystick.current.y);move.addScaledVector(right,joystick.current.x);
-    if(move.lengthSq()>0){const inputStrength=Math.min(1,move.length());move.normalize().multiplyScalar((keys.current.ShiftLeft||keys.current.ShiftRight?12:8.5)*dt*inputStrength);camera.position.add(move);}
-    camera.position.x=THREE.MathUtils.clamp(camera.position.x,-12.7,12.7);
-    camera.position.z=THREE.MathUtils.clamp(camera.position.z,-17.2,17.2);
-    camera.position.y=1.65;
+    if(move.lengthSq()>0){const inputStrength=Math.min(1,move.length());move.normalize().multiplyScalar((keys.current.ShiftLeft||keys.current.ShiftRight?12:8.5)*dt*inputStrength);const next=player.current.clone().add(move);const crossedLeft=player.current.x>-4.55&&next.x<=-4.55,crossedRight=player.current.x<4.55&&next.x>=4.55;const doorway=[-11,-4,7].some(z=>Math.abs(next.z-z)<1.9);if((crossedLeft||crossedRight)&&!doorway)next.x=player.current.x;player.current.copy(next);}
+    player.current.x=THREE.MathUtils.clamp(player.current.x,-12.7,12.7);
+    player.current.z=THREE.MathUtils.clamp(player.current.z,-17.2,17.2);
+    if(cameraMode==="first"){camera.position.copy(player.current);camera.rotation.order="YXZ";camera.rotation.y=yaw.current;camera.rotation.x=pitch.current;}
+    else {camera.position.set(player.current.x+Math.sin(yaw.current)*4.2,player.current.y+2.25,player.current.z+Math.cos(yaw.current)*4.2);camera.lookAt(player.current.x,player.current.y+0.65,player.current.z);}
+    if(avatar.current){avatar.current.position.set(player.current.x,0,player.current.z);avatar.current.rotation.y=yaw.current;}
     if(lamp.current)lamp.current.intensity=lightOn?5.5:0;
     const targets:[[number,number,number],[number,number,number]]=[[-6,1.2,-4],[6,1.2,-11]];
     targets.forEach((p,i)=>{if(!collected.current[i]&&player.current.distanceTo(new THREE.Vector3(...p))<1.65){collected.current[i]=true;setCells(Math.min(2,cellsRef.current+1));}});
@@ -126,6 +126,7 @@ function World({powered,cells,setCells,setStatus,setHint,active,cameraMode,onNav
     if(poweredRef.current){const direction=player.current.clone().sub(entity.current);direction.y=0;const distance=direction.length();const grace=performance.now()-powerStartedAt.current<2200;if(distance>.1&&!grace)entity.current.add(direction.normalize().multiplyScalar(dt*(distance>8?1.65:1.35)));if(distance<1.15&&!grace)setStatus("caught");}
     else entity.current.x=Math.sin(performance.now()*.00035)*1.4;
     const now=performance.now();
+    if(now-lastNav.current>120){const target=poweredRef.current?{x:0,z:-15.4}:cellsRef.current>=2?{x:0,z:-9}:(!collected.current[0]?{x:-6,z:-4}:{x:6,z:-11});onNav({x:player.current.x,z:player.current.z,yaw:yaw.current,tx:target.x,tz:target.z});lastNav.current=now;}
     if(now-lastHint.current>450){if(gd<2.8&&!poweredRef.current)setHint(cellsRef.current>=2?"PRESS E TO RESTORE POWER":"FIND THE TWO POWER CELLS");else if(ed<3)setHint(poweredRef.current?"PRESS E TO ESCAPE":"EXIT LOCKED");else setHint("FIND THE POWER CELLS");lastHint.current=now;}
   });
   return <>
