@@ -33,7 +33,13 @@ function Facility({ powered }: { powered: boolean }) {
       <mesh position={[0,1.2,0]}><boxGeometry args={[.12,2.4,.12]}/><meshStandardMaterial color="#525d62"/></mesh>
       <mesh position={[0,2.3,0]}><boxGeometry args={[1.8,.12,.12]}/><meshStandardMaterial color="#525d62"/></mesh>
     </group>)}
-    <pointLight position={[0,7.5,-9]} intensity={powered?2.5:.15} color={powered?"#4bff9a":"#9b2525"} distance={14}/>
+    {[-1,1].map(side=><group key={`partition-${side}`}>
+      {[-15,-7.5,-.5,7.5,15].map((z,i)=><mesh key={i} position={[side*4.55,2.1,z]}><boxGeometry args={[.22,4.2,i===0||i===4?3.8:3.1]}/><meshStandardMaterial color="#202a30" roughness={.86}/></mesh>)}
+      <mesh position={[side*8.8,.8,-4]}><boxGeometry args={[1.1,1.6,1.1]}/><meshStandardMaterial color="#303a40" metalness={.25}/></mesh>
+      <mesh position={[side*10.8,1.2,5]}><boxGeometry args={[1.5,2.4,1.5]}/><meshStandardMaterial color="#252d32"/></mesh>
+      <pointLight position={[side*8,2.8,-4]} color={side===-1?"#397e9a":"#8b3942"} intensity={.65} distance={7}/>
+    </group>)}
+    <pointLight position={[0,7.5,-9] intensity={powered?2.5:.15} color={powered?"#4bff9a":"#9b2525"} distance={14}/>
     <pointLight position={[0,7.5,12]} intensity={.4} color="#8aa4b5" distance={16}/>
   </group>;
 }
