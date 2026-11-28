@@ -58,6 +58,7 @@ function World({powered,cells,setCells,setStatus,setHint,active}:{powered:boolea
   const collected=useRef([false,false]);
   const poweredRef=useRef(powered),cellsRef=useRef(cells),activeRef=useRef(active);
   const lastHint=useRef(0),lastInteract=useRef(false),lamp=useRef<THREE.PointLight>(null);
+  const joystick=useRef({x:0,y:0}),lookDelta=useRef({x:0,y:0});
   const [lightOn,setLightOn]=useState(true);
   useEffect(()=>{poweredRef.current=powered;},[powered]);
   useEffect(()=>{cellsRef.current=cells;},[cells]);
@@ -77,7 +78,8 @@ function World({powered,cells,setCells,setStatus,setHint,active}:{powered:boolea
     if(keys.current.KeyS||keys.current.ArrowDown)move.sub(forward);
     if(keys.current.KeyD||keys.current.ArrowRight)move.add(right);
     if(keys.current.KeyA||keys.current.ArrowLeft)move.sub(right);
-    if(move.lengthSq()>0){move.normalize().multiplyScalar((keys.current.ShiftLeft?5.8:3.6)*dt);camera.position.add(move);}
+    move.addScaledVector(forward,joystick.current.y);move.addScaledVector(right,joystick.current.x);
+    if(move.lengthSq()>0){move.normalize().multiplyScalar((keys.current.ShiftLeft||keys.current.ShiftRight?5.8:3.6)*dt);camera.position.add(move);}
     camera.position.x=THREE.MathUtils.clamp(camera.position.x,-12.7,12.7);
     camera.position.z=THREE.MathUtils.clamp(camera.position.z,-17.2,17.2);
     camera.position.y=1.65;
@@ -108,6 +110,9 @@ function World({powered,cells,setCells,setStatus,setHint,active}:{powered:boolea
 }
 export default function Game() {
   const [status,setStatus]=useState<GameStatus>("briefing"),[cells,setCells]=useState(0),[powered,setPowered]=useState(false),[hint,setHint]=useState("FIND THE TWO POWER CELLS"),[runId,setRunId]=useState(0);
+  const joystickPointer=useRef<number|null>(null),joystickOrigin=useRef({x:0,y:0}),lookPointer=useRef<number|null>(null),lastLook=useRef({x:0,y:0});
+  const emitKey=(code:string,down:boolean)=>{window.dispatchEvent(new KeyboardEvent(down?"keydown":"keyup",{code,bubbles:true}));};
+  const updateJoystick=(e:React.PointerEvent<HTMLDivElement>)=>{const dx=(e.clientX-joystickOrigin.current.x)/48,dy=(joystickOrigin.current.y-e.clientY)/48;const length=Math.max(1,Math.hypot(dx,dy));window.dispatchEvent(new CustomEvent("blackout:joystick",{detail:{x:dx/length*Math.min(1,length),y:dy/length*Math.min(1,length)}}));};
   useEffect(()=>{const power=()=>setPowered(true);window.addEventListener("blackout:power",power);return()=>window.removeEventListener("blackout:power",power);},[]);
   const start=useCallback(()=>{setStatus("playing");setCells(0);setPowered(false);setHint("FIND THE TWO POWER CELLS");},[]);
   const active=status==="playing";
@@ -115,7 +120,10 @@ export default function Game() {
     <div className="topbar"><div className="brand"><span className="brand-mark">B</span><div><strong>PROJECT: BLACKOUT</strong><small>CONTAINMENT FACILITY // SECTOR 07</small></div></div><div className="top-status"><span className="live-dot"/> SYSTEM {powered?"ONLINE":"OFFLINE"}</div></div>
     <section className="viewport">
       <Canvas key={runId} camera={{position:[0,1.65,13],fov:76}} shadows dpr={[1,1.6]}><Suspense fallback={null}><World powered={powered} cells={cells} setCells={setCells} setStatus={setStatus} setHint={setHint} active={active}/></Suspense></Canvas>
-      {active&&<><div className="crosshair">+</div><div className="hud-left"><div className="hud-label">PRIMARY OBJECTIVE</div><div className="objective">{powered?"REACH THE EXTRACTION DOOR":"RESTORE EMERGENCY POWER"}</div><div className="cell-count"><span className="cell-icon">◆</span> POWER CELLS <b>{cells}/2</b></div></div><div className="hud-right"><div className="hud-label">THREAT LEVEL</div><div className={powered?"threat high":"threat"}>{powered?"CRITICAL":"DORMANT"}</div><div className="hud-label second">FLASHLIGHT <b>F</b></div></div><div className="interaction-hint">{hint}</div><div className="bottom-hud"><span>W A S D <i>MOVE</i></span><span>SHIFT <i>RUN</i></span><span>E <i>INTERACT</i></span><span>F <i>LIGHT</i></span><span>CLICK <i>LOOK</i></span></div></>}
+      {active&&<><div className="touch-look" onPointerDown={e=>{lookPointer.current=e.pointerId;lastLook.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerMove={e=>{if(lookPointer.current!==e.pointerId)return;const dx=e.clientX-lastLook.current.x,dy=e.clientY-lastLook.current.y;lastLook.current={x:e.clientX,y:e.clientY};window.dispatchEvent(new CustomEvent("blackout:look",{detail:{x:dx,y:dy}}));}} onPointerUp={()=>{lookPointer.current=null;}} onPointerCancel={()=>{lookPointer.current=null;}} />
+      <div className="mobile-joystick" onPointerDown={e=>{joystickPointer.current=e.pointerId;const r=e.currentTarget.getBoundingClientRect();joystickOrigin.current={x:r.left+r.width/2,y:r.top+r.height/2};e.currentTarget.setPointerCapture(e.pointerId);updateJoystick(e);}} onPointerMove={e=>{if(joystickPointer.current===e.pointerId)updateJoystick(e);}} onPointerUp={()=>{joystickPointer.current=null;window.dispatchEvent(new CustomEvent("blackout:joystick",{detail:{x:0,y:0}}));}} onPointerCancel={()=>{joystickPointer.current=null;window.dispatchEvent(new CustomEvent("blackout:joystick",{detail:{x:0,y:0}}));}}><span/></div>
+      <div className="mobile-actions"><button onPointerDown={()=>emitKey("ShiftLeft",true)} onPointerUp={()=>emitKey("ShiftLeft",false)} onPointerCancel={()=>emitKey("ShiftLeft",false)}>RUN</button><button onPointerDown={()=>emitKey("KeyE",true)} onPointerUp={()=>emitKey("KeyE",false)} onPointerCancel={()=>emitKey("KeyE",false)}>USE</button><button onClick={()=>emitKey("KeyF",true)}>LIGHT</button></div>
+      <div className="crosshair">+</div><div className="hud-left"><div className="hud-label">PRIMARY OBJECTIVE</div><div className="objective">{powered?"REACH THE EXTRACTION DOOR":"RESTORE EMERGENCY POWER"}</div><div className="cell-count"><span className="cell-icon">◆</span> POWER CELLS <b>{cells}/2</b></div></div><div className="hud-right"><div className="hud-label">THREAT LEVEL</div><div className={powered?"threat high":"threat"}>{powered?"CRITICAL":"DORMANT"}</div><div className="hud-label second">FLASHLIGHT <b>F</b></div></div><div className="interaction-hint">{hint}</div><div className="bottom-hud"><span>W A S D <i>MOVE</i></span><span>SHIFT <i>RUN</i></span><span>E <i>INTERACT</i></span><span>F <i>LIGHT</i></span><span>CLICK <i>LOOK</i></span></div></>}
       {status==="briefing"&&<div className="overlay"><div className="briefing-card"><div className="eyebrow">INCIDENT REPORT 07-19 // CLASSIFIED</div><h1>THE LIGHTS<br/><em>WENT OUT.</em></h1><p>Something is moving inside the facility. Emergency power is down. Find two power cells, restart the generator, and reach the extraction door.</p><div className="mission-list"><span>01 <b>LOCATE TWO POWER CELLS</b></span><span>02 <b>RESTORE EMERGENCY POWER</b></span><span>03 <b>GET TO EXTRACTION</b></span></div><button className="primary-button" onClick={start}>ENTER FACILITY <span>→</span></button><div className="fineprint">HEADPHONES RECOMMENDED · FIRST-PERSON EXPERIENCE</div></div></div>}
       {(status==="escaped"||status==="caught")&&<div className="overlay"><div className="briefing-card result-card"><div className="eyebrow">FACILITY LOG // RUN COMPLETE</div><h1>{status==="escaped"?"YOU MADE IT.":"IT FOUND YOU."}</h1><p>{status==="escaped"?"Extraction successful. The incident is not over.":"Your signal has been lost. The facility remains sealed."}</p><button className="primary-button" onClick={start}>PLAY AGAIN <span>↻</span></button></div></div>}
     </section>
