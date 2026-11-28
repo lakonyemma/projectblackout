@@ -18,3 +18,17 @@
 .interaction-hint{bottom:62px;left:50%;transform:translateX(-50%);font:10px 'DM Mono';letter-spacing:1.4px;color:#d7e5e9;text-align:center;white-space:nowrap}.bottom-hud{bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:20px;white-space:nowrap;color:#d9e2e5;font:9px 'DM Mono';letter-spacing:1px}.bottom-hud i{color:#829098;font-style:normal;margin-left:5px}
 .footer{height:35px;flex-shrink:0;display:flex;justify-content:space-between;align-items:center;font-size:9px;color:#647178}.footer b{color:#a5b1b6;font-weight:400;margin-left:5px}
 @media(max-width:650px){.game-shell{padding:0 10px}.topbar{height:60px}.viewport{margin:10px 0}.brand strong{font-size:13px}.brand small{font-size:8px}.top-status{font-size:8px}.hud-left{top:15px;left:13px}.hud-right{top:15px;right:13px}.objective{font-size:15px}.hud-label{font-size:8px}.bottom-hud{gap:9px;font-size:8px;bottom:13px}.bottom-hud span:nth-child(2){display:none}.interaction-hint{bottom:47px;font-size:8px;letter-spacing:.8px}.footer{font-size:7px;letter-spacing:.5px}.footer span:nth-child(2){display:none}.briefing-card{padding:24px}.briefing-card h1{font-size:58px}}
+
+.touch-look,.mobile-joystick,.mobile-actions{display:none}
+@media (hover:none), (pointer:coarse){
+  .touch-look{display:block;position:absolute;z-index:3;right:0;top:18%;width:56%;height:57%;touch-action:none}
+  .mobile-joystick{display:grid;place-items:center;position:absolute;z-index:5;left:18px;bottom:26px;width:112px;height:112px;border:1px solid rgba(210,230,238,.38);border-radius:50%;background:rgba(10,18,22,.32);touch-action:none}
+  .mobile-joystick:before{content:"";position:absolute;width:38px;height:38px;border:1px solid rgba(210,230,238,.22);border-radius:50%}
+  .mobile-joystick span{width:42px;height:42px;border-radius:50%;background:rgba(191,215,225,.35);border:1px solid rgba(220,240,248,.48);box-shadow:0 2px 12px #0008}
+  .mobile-actions{display:flex;position:absolute;z-index:6;right:15px;bottom:26px;gap:8px;align-items:flex-end}
+  .mobile-actions button{width:54px;height:54px;border-radius:50%;border:1px solid rgba(220,240,248,.45);background:rgba(15,24,29,.72);color:#f1f5f6;font:700 9px 'DM Mono';letter-spacing:.5px;touch-action:none}
+  .mobile-actions button:nth-child(2){width:64px;height:64px;background:rgba(177,43,53,.78);border-color:#e15b64}
+  .bottom-hud{display:none}
+  .interaction-hint{bottom:155px;font-size:8px}
+  .hud-left,.hud-right{top:12px}
+}
