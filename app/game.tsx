@@ -7,7 +7,7 @@ import * as THREE from "three";
 
 type GameStatus = "briefing" | "playing" | "escaped" | "caught";
 
-function Facility({ powered }: { powered: boolean }) {
+function Facility({ powered, doors }: { powered: boolean; doors: boolean[] }) {
   const wall = "#171c20";
   return <group>
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -.08, 0]} receiveShadow><planeGeometry args={[28, 38]} /><meshStandardMaterial color="#252a2d" roughness={.92} /></mesh>
@@ -44,6 +44,14 @@ function Facility({ powered }: { powered: boolean }) {
       <mesh position={[side*10.8,1.2,5]}><boxGeometry args={[1.5,2.4,1.5]}/><meshStandardMaterial color="#252d32"/></mesh>
       <pointLight position={[side*8,2.8,-4]} color={side===-1?"#397e9a":"#8b3942"} intensity={.65} distance={7}/>
     </group>)}
+
+    {[-1,1].flatMap((side,si)=>[-4,3.5,11].map((z,zi)=>{const index=si*3+zi;return <group key={`door-${index}`} position={[side*4.55,0,z]} rotation={[0,doors[index]?(side===-1?1:-1)*1.35:0,0]}><mesh position={[0,1.8,1.35]}><boxGeometry args={[.16,3.6,2.7]}/><meshStandardMaterial color={doors[index]?"#405b50":"#35434a"} metalness={.45} roughness={.62}/></mesh><mesh position={[side===-1?.09:-.09,1.8,.35]}><boxGeometry args={[.035,.22,.08]}/><meshStandardMaterial color="#d7b66b" metalness={.7}/></mesh></group>;}))}
+    {[-1,1].flatMap(side=>[-1,1].map(row=><group key={`room-${side}-${row}`} position={[side*9.2,0,row*7.8]}>
+      <mesh position={[0,1.05,0]}><boxGeometry args={[2.2,2.1,1.4]}/><meshStandardMaterial color="#29343a" metalness={.25}/></mesh>
+      <mesh position={[0,2.16,0]}><boxGeometry args={[2.25,.1,1.45]}/><meshStandardMaterial color="#66747a"/></mesh>
+      <mesh position={[side*.8,1.7,-1.1]}><boxGeometry args={[.08,.5,.08]}/><meshStandardMaterial color="#a9b5ba"/></mesh>
+      <pointLight position={[0,3.2,1.5]} color={row<0?"#638da0":"#9b5360"} intensity={.45} distance={6}/>
+    </group>))}
     <pointLight position={[0,7.5,-9]} intensity={powered?2.5:.15} color={powered?"#4bff9a":"#9b2525"} distance={14}/>
     <pointLight position={[0,7.5,12]} intensity={.4} color="#8aa4b5" distance={16}/>
   </group>;
@@ -72,7 +80,9 @@ function World({powered,cells,setCells,setStatus,setHint,active,cameraMode,onNav
   const poweredRef=useRef(powered),cellsRef=useRef(cells),activeRef=useRef(active);
   const lastHint=useRef(0),lastInteract=useRef(false),lamp=useRef<THREE.PointLight>(null),powerStartedAt=useRef(0),hidden=useRef(false);
   const joystick=useRef({x:0,y:0}),lookDelta=useRef({x:0,y:0});
-  const [lightOn,setLightOn]=useState(true);
+  const [lightOn,setLightOn]=useState(true),[doors,setDoors]=useState([false,false,false,false,false,false]);
+  const doorsRef=useRef(doors);
+  useEffect(()=>{doorsRef.current=doors;},[doors]);
   useEffect(()=>{poweredRef.current=powered;},[powered]);
   useEffect(()=>{cellsRef.current=cells;},[cells]);
   useEffect(()=>{activeRef.current=active;},[active]);
@@ -110,7 +120,7 @@ function World({powered,cells,setCells,setStatus,setHint,active,cameraMode,onNav
     if(keys.current.KeyD||keys.current.ArrowRight)move.add(right);
     if(keys.current.KeyA||keys.current.ArrowLeft)move.sub(right);
     move.addScaledVector(forward,joystick.current.y);move.addScaledVector(right,joystick.current.x);
-    if(move.lengthSq()>0){const inputStrength=Math.min(1,move.length());move.normalize().multiplyScalar((keys.current.ShiftLeft||keys.current.ShiftRight?12:8.5)*dt*inputStrength);const next=player.current.clone().add(move);const crossedLeft=player.current.x>-4.55&&next.x<=-4.55,crossedRight=player.current.x<4.55&&next.x>=4.55;const doorway=[-11,-4,3.5,11].some(z=>Math.abs(next.z-z)<1.9);if((crossedLeft||crossedRight)&&!doorway)next.x=player.current.x;player.current.copy(next);}
+    if(move.lengthSq()>0){const inputStrength=Math.min(1,move.length());move.normalize().multiplyScalar((keys.current.ShiftLeft||keys.current.ShiftRight?12:8.5)*dt*inputStrength);const next=player.current.clone().add(move);const crossedLeft=player.current.x>-4.55&&next.x<=-4.55,crossedRight=player.current.x<4.55&&next.x>=4.55;const doorZ=[-4,3.5,11],doorIndex=doorZ.findIndex(z=>Math.abs(next.z-z)<1.65);const doorOpen=doorIndex>=0&&doorsRef.current[(crossedLeft?0:3)+doorIndex];if((crossedLeft||crossedRight)&&!doorOpen)next.x=player.current.x;player.current.copy(next);}
     player.current.x=THREE.MathUtils.clamp(player.current.x,-12.7,12.7);
     player.current.z=THREE.MathUtils.clamp(player.current.z,-17.2,17.2);
     if(cameraMode==="first"){camera.position.copy(player.current);camera.rotation.order="YXZ";camera.rotation.y=yaw.current;camera.rotation.x=pitch.current;}
@@ -123,8 +133,11 @@ function World({powered,cells,setCells,setStatus,setHint,active,cameraMode,onNav
     const hideSpots=[new THREE.Vector3(-10.7,0,5.2),new THREE.Vector3(10.7,0,5.2)];
     const hideIndex=hideSpots.findIndex(p=>player.current.distanceTo(p)<2.5);
     const interact=!!keys.current.KeyE;
+    const doorPositions=[-1,1].flatMap(side=>[-4,3.5,11].map(z=>new THREE.Vector3(side*4.55,1.5,z)));
+    const nearbyDoor=doorPositions.findIndex(p=>player.current.distanceTo(p)<2.7);
     if(interact&&!lastInteract.current){
-      if(hidden.current){hidden.current=false;window.dispatchEvent(new CustomEvent("blackout:hidden",{detail:false}));setHint("YOU LEFT COVER. KEEP MOVING.");}
+      if(nearbyDoor>=0){setDoors(prev=>prev.map((v,i)=>i===nearbyDoor?!v:v));setHint(doorsRef.current[nearbyDoor]?"DOOR CLOSING":"DOOR OPENING. EXPLORE THE SIDE ROOMS.");}
+      else if(hidden.current){hidden.current=false;window.dispatchEvent(new CustomEvent("blackout:hidden",{detail:false}));setHint("YOU LEFT COVER. KEEP MOVING.");}
       else if(hideIndex>=0){hidden.current=true;window.dispatchEvent(new CustomEvent("blackout:hidden",{detail:true}));setHint("HIDDEN. THE ENTITY CANNOT SEE YOU. PRESS USE TO LEAVE.");}
       else if(gd<2.8&&cellsRef.current>=2&&!poweredRef.current){powerStartedAt.current=performance.now();setHint("POWER RESTORED. RUN TO THE EXIT!");window.dispatchEvent(new CustomEvent("blackout:power"));}
       else if(gd<2.8&&cellsRef.current<2)setHint("THE GENERATOR NEEDS TWO POWER CELLS.");
@@ -136,13 +149,13 @@ function World({powered,cells,setCells,setStatus,setHint,active,cameraMode,onNav
     else entity.current.x=Math.sin(performance.now()*.00035)*1.4;
     const now=performance.now();
     if(now-lastNav.current>120){const target=poweredRef.current?{x:0,z:-15.4}:cellsRef.current>=2?{x:0,z:-9}:(!collected.current[0]?{x:-6,z:-4}:{x:6,z:-11});onNav({x:player.current.x,z:player.current.z,yaw:yaw.current,tx:target.x,tz:target.z});lastNav.current=now;}
-    if(now-lastHint.current>450){if(hidden.current)setHint("HIDDEN. PRESS USE TO LEAVE COVER");else if(hideIndex>=0)setHint("PRESS USE TO HIDE IN THE LOCKER");else if(gd<2.8&&!poweredRef.current)setHint(cellsRef.current>=2?"PRESS E TO RESTORE POWER":"FIND THE TWO POWER CELLS");else if(ed<3)setHint(poweredRef.current?"PRESS E TO ESCAPE":"EXIT LOCKED");else setHint("FIND THE POWER CELLS");lastHint.current=now;}
+    if(now-lastHint.current>450){if(hidden.current)setHint("HIDDEN. PRESS USE TO LEAVE COVER");else if(nearbyDoor>=0)setHint(doorsRef.current[nearbyDoor]?"PRESS USE TO CLOSE THE DOOR":"PRESS USE TO OPEN THE DOOR");else if(hideIndex>=0)setHint("PRESS USE TO HIDE IN THE LOCKER");else if(gd<2.8&&!poweredRef.current)setHint(cellsRef.current>=2?"PRESS E TO RESTORE POWER":"FIND THE TWO POWER CELLS");else if(ed<3)setHint(poweredRef.current?"PRESS E TO ESCAPE":"EXIT LOCKED");else setHint("FIND THE POWER CELLS");lastHint.current=now;}
   });
   return <>
     <color attach="background" args={["#050709"]}/><fog attach="fog" args={["#080c10",7,28]}/>
     <ambientLight intensity={.16}/><directionalLight position={[4,8,3]} intensity={.2}/>
     <pointLight ref={lamp} position={[0,1.6,0]} color="#d7edff" intensity={5.5} distance={12} decay={2}/>
-    <Facility powered={powered}/><PowerCell position={[-6,1.2,-4]} collected={collected.current[0]}/><PowerCell position={[6,1.2,-11]} collected={collected.current[1]}/>
+    <Facility powered={powered} doors={doors}/><PowerCell position={[-6,1.2,-4]} collected={collected.current[0]}/><PowerCell position={[6,1.2,-11]} collected={collected.current[1]}/>
     <Entity position={entity}/><group ref={avatar} visible={cameraMode==="third"}><mesh position={[0,1.05,0]}><capsuleGeometry args={[.32,.75,4,8]}/><meshStandardMaterial color="#b9c3c8" roughness={.8}/></mesh><mesh position={[0,1.85,0]}><sphereGeometry args={[.24,12,12]}/><meshStandardMaterial color="#d7c3aa" roughness={.9}/></mesh><mesh position={[0,.45,0]}><boxGeometry args={[.52,.18,.42]}/><meshStandardMaterial color="#303a40"/></mesh></group><Stars radius={65} depth={30} count={500} factor={2} fade speed={.2}/>
   </>;
 }
@@ -154,7 +167,7 @@ export default function Game() {
   const resetJoystick=()=>{joystickPointer.current=null;window.dispatchEvent(new CustomEvent("blackout:joystick",{detail:{x:0,y:0}}));const knob=document.querySelector(".mobile-joystick span") as HTMLSpanElement|null;if(knob)knob.style.transform="translate(0,0)";};
   useEffect(()=>{const release=(event:PointerEvent)=>{if(joystickPointer.current===event.pointerId)resetJoystick();};const clear=()=>{resetJoystick();emitKey("ShiftLeft",false);emitKey("KeyE",false);};window.addEventListener("pointerup",release);window.addEventListener("pointercancel",release);window.addEventListener("blur",clear);document.addEventListener("visibilitychange",clear);return()=>{window.removeEventListener("pointerup",release);window.removeEventListener("pointercancel",release);window.removeEventListener("blur",clear);document.removeEventListener("visibilitychange",clear);};},[]);
   useEffect(()=>{const power=()=>setPowered(true);const hide=(e:Event)=>setIsHidden(!!(e as CustomEvent<boolean>).detail);window.addEventListener("blackout:power",power);window.addEventListener("blackout:hidden",hide);return()=>{window.removeEventListener("blackout:power",power);window.removeEventListener("blackout:hidden",hide);};},[]);
-  const start=useCallback(()=>{setRunId(v=>v+1);setStatus("playing");setCells(0);setPowered(false);setIsHidden(false);setHint("FIND THE TWO POWER CELLS");},[]);
+  const start=useCallback(()=>{setRunId(v=>v+1);setStatus("playing");setCells(0);setPowered(false);setIsHidden(false);setDoors([false,false,false,false,false,false]);setHint("FIND THE TWO POWER CELLS");},[]);
   const active=status==="playing";
   return <main className="game-shell">
     <div className="topbar"><div className="brand"><span className="brand-mark">B</span><div><strong>PROJECT: BLACKOUT</strong><small>CONTAINMENT FACILITY // SECTOR 07</small></div></div><div className="top-status"><span className="live-dot"/> SYSTEM {powered?"ONLINE":"OFFLINE"}</div></div>
