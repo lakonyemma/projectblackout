@@ -1,0 +1,124 @@
+"use client";
+
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { PointerLockControls, Stars } from "@react-three/drei";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+
+type GameStatus = "briefing" | "playing" | "escaped" | "caught";
+
+function Facility({ powered }: { powered: boolean }) {
+  const wall = "#171c20";
+  return <group>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -.08, 0]} receiveShadow><planeGeometry args={[28, 38]} /><meshStandardMaterial color="#252a2d" roughness={.92} /></mesh>
+    <mesh position={[0,5,-19]}><boxGeometry args={[28,10,.5]}/><meshStandardMaterial color={wall}/></mesh>
+    <mesh position={[0,5,19]}><boxGeometry args={[28,10,.5]}/><meshStandardMaterial color={wall}/></mesh>
+    <mesh position={[-14,5,0]}><boxGeometry args={[.5,10,38]}/><meshStandardMaterial color={wall}/></mesh>
+    <mesh position={[14,5,0]}><boxGeometry args={[.5,10,38]}/><meshStandardMaterial color={wall}/></mesh>
+    <mesh position={[0,10,0]}><boxGeometry args={[28,.4,38]}/><meshStandardMaterial color="#101417"/></mesh>
+    {Array.from({length:7},(_,i)=><group key={i} position={[0,0,-15+i*5]}>
+      {[-13.55,13.55].map(x=><mesh key={x} position={[x,2.1,0]}><boxGeometry args={[.15,4.2,.16]}/><meshStandardMaterial color="#39434a"/></mesh>)}
+      <mesh position={[0,9.5,0]}><boxGeometry args={[2.2,.08,.7]}/><meshStandardMaterial color={powered?"#8a2020":"#28353a"} emissive={powered?"#b51f1f":"#000"} emissiveIntensity={powered?1.8:0}/></mesh>
+    </group>)}
+    {[-1,1].map(side=><group key={side}>
+      <mesh position={[side*7.2,1.1,-7]}><boxGeometry args={[1.2,2.2,2.2]}/><meshStandardMaterial color="#30383c"/></mesh>
+      <mesh position={[side*7.2,2.25,-7]}><boxGeometry args={[1.3,.12,2.3]}/><meshStandardMaterial color="#657078"/></mesh>
+      <mesh position={[side*7.2,1.2,8]}><boxGeometry args={[1.8,2.4,1.5]}/><meshStandardMaterial color="#20272b"/></mesh>
+    </group>)}
+    <mesh position={[0,1.7,-15.7]}><boxGeometry args={[3.4,3.4,.3]}/><meshStandardMaterial color="#252c30"/></mesh>
+    <mesh position={[0,1.7,-15.5]}><boxGeometry args={[2.8,2.8,.08]}/><meshStandardMaterial color={powered?"#153b2a":"#4a1717"} emissive={powered?"#1b6a3d":"#6d1010"} emissiveIntensity={powered?1.4:.5}/></mesh>
+    <mesh position={[0,.7,-9]}><boxGeometry args={[2.1,1.4,1.1]}/><meshStandardMaterial color="#343b3e" metalness={.55} roughness={.5}/></mesh>
+    <mesh position={[0,1.45,-9]}><boxGeometry args={[1.3,.08,.7]}/><meshStandardMaterial color={powered?"#28c879":"#8b2525"} emissive={powered?"#28c879":"#8b2525"} emissiveIntensity={2}/></mesh>
+    {[-5,5].map(x=><group key={x} position={[x,0,-2]}>
+      <mesh position={[0,1.2,0]}><boxGeometry args={[.12,2.4,.12]}/><meshStandardMaterial color="#525d62"/></mesh>
+      <mesh position={[0,2.3,0]}><boxGeometry args={[1.8,.12,.12]}/><meshStandardMaterial color="#525d62"/></mesh>
+    </group>)}
+    <pointLight position={[0,7.5,-9]} intensity={powered?2.5:.15} color={powered?"#4bff9a":"#9b2525"} distance={14}/>
+    <pointLight position={[0,7.5,12]} intensity={.4} color="#8aa4b5" distance={16}/>
+  </group>;
+}
+function PowerCell({position,collected}:{position:[number,number,number];collected:boolean}) {
+  if(collected)return null;
+  return <group position={position}><mesh rotation={[.4,.5,0]}><octahedronGeometry args={[.42,0]}/><meshStandardMaterial color="#83eaff" emissive="#36bce8" emissiveIntensity={2.5} metalness={.5} roughness={.2}/></mesh><pointLight intensity={1.2} color="#43cfff" distance={4}/></group>;
+}
+function Entity({position}:{position:React.MutableRefObject<THREE.Vector3>}) {
+  const ref=useRef<THREE.Group>(null);
+  useFrame(()=>{if(ref.current){ref.current.position.copy(position.current);ref.current.position.y=1.35+Math.sin(performance.now()*.002)*.12;}});
+  return <group ref={ref}>
+    <mesh scale={[.68,1.25,.48]}><sphereGeometry args={[1,16,16]}/><meshStandardMaterial color="#050607" roughness={.25}/></mesh>
+    <mesh position={[-.2,.2,.42]}><sphereGeometry args={[.055,8,8]}/><meshBasicMaterial color="#ff253d"/></mesh>
+    <mesh position={[.2,.2,.42]}><sphereGeometry args={[.055,8,8]}/><meshBasicMaterial color="#ff253d"/></mesh>
+    <pointLight position={[0,.4,.6]} color="#c20b25" intensity={.7} distance={2.5}/>
+  </group>;
+}
+function World({powered,cells,setCells,setStatus,setHint,active}:{powered:boolean;cells:number;setCells:(n:number)=>void;setStatus:(s:GameStatus)=>void;setHint:(s:string)=>void;active:boolean}) {
+  const {camera}=useThree();
+  const entity=useRef(new THREE.Vector3(0,1.3,-15));
+  const keys=useRef<Record<string,boolean>>({});
+  const collected=useRef([false,false]);
+  const poweredRef=useRef(powered),cellsRef=useRef(cells),activeRef=useRef(active);
+  const lastHint=useRef(0),lastInteract=useRef(false),lamp=useRef<THREE.PointLight>(null);
+  const [lightOn,setLightOn]=useState(true);
+  useEffect(()=>{poweredRef.current=powered;},[powered]);
+  useEffect(()=>{cellsRef.current=cells;},[cells]);
+  useEffect(()=>{activeRef.current=active;},[active]);
+  useEffect(()=>{
+    const down=(e:KeyboardEvent)=>{keys.current[e.code]=true;if(e.code==="KeyF")setLightOn(v=>!v);};
+    const up=(e:KeyboardEvent)=>{keys.current[e.code]=false;};
+    window.addEventListener("keydown",down);window.addEventListener("keyup",up);
+    return()=>{window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);};
+  },[]);
+  useFrame((_,delta)=>{
+    if(!activeRef.current)return;
+    const dt=Math.min(delta,.05),forward=new THREE.Vector3();
+    camera.getWorldDirection(forward);forward.y=0;forward.normalize();
+    const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize(),move=new THREE.Vector3();
+    if(keys.current.KeyW||keys.current.ArrowUp)move.add(forward);
+    if(keys.current.KeyS||keys.current.ArrowDown)move.sub(forward);
+    if(keys.current.KeyD||keys.current.ArrowRight)move.add(right);
+    if(keys.current.KeyA||keys.current.ArrowLeft)move.sub(right);
+    if(move.lengthSq()>0){move.normalize().multiplyScalar((keys.current.ShiftLeft?5.8:3.6)*dt);camera.position.add(move);}
+    camera.position.x=THREE.MathUtils.clamp(camera.position.x,-12.7,12.7);
+    camera.position.z=THREE.MathUtils.clamp(camera.position.z,-17.2,17.2);
+    camera.position.y=1.65;
+    if(lamp.current)lamp.current.intensity=lightOn?5.5:0;
+    const targets:[[number,number,number],[number,number,number]]=[[-6,1.2,-4],[6,1.2,-11]];
+    targets.forEach((p,i)=>{if(!collected.current[i]&&camera.position.distanceTo(new THREE.Vector3(...p))<1.65){collected.current[i]=true;setCells(Math.min(2,cellsRef.current+1));}});
+    const gd=camera.position.distanceTo(new THREE.Vector3(0,0,-9)),ed=camera.position.distanceTo(new THREE.Vector3(0,0,-15.4));
+    const interact=!!keys.current.KeyE;
+    if(interact&&!lastInteract.current){
+      if(gd<2.8&&cellsRef.current>=2&&!poweredRef.current){setHint("POWER RESTORED. THE ENTITY IS AWAKE. REACH THE EXIT.");window.dispatchEvent(new CustomEvent("blackout:power"));}
+      else if(gd<2.8&&cellsRef.current<2)setHint("THE GENERATOR NEEDS TWO POWER CELLS.");
+      else if(ed<3&&poweredRef.current)setStatus("escaped");
+      else if(ed<3)setHint("EXIT LOCKED. RESTORE FACILITY POWER FIRST.");
+    }
+    lastInteract.current=interact;
+    if(poweredRef.current){const direction=camera.position.clone().sub(entity.current);direction.y=0;const distance=direction.length();if(distance>.1)entity.current.add(direction.normalize().multiplyScalar(dt*1.1));if(distance<1.15)setStatus("caught");}
+    else entity.current.x=Math.sin(performance.now()*.00035)*1.4;
+    const now=performance.now();
+    if(now-lastHint.current>450){if(gd<2.8&&!poweredRef.current)setHint(cellsRef.current>=2?"PRESS E TO RESTORE POWER":"FIND THE TWO POWER CELLS");else if(ed<3)setHint(poweredRef.current?"PRESS E TO ESCAPE":"EXIT LOCKED");else setHint("FIND THE POWER CELLS");lastHint.current=now;}
+  });
+  return <>
+    <color attach="background" args={["#050709"]}/><fog attach="fog" args={["#080c10",7,28]}/>
+    <ambientLight intensity={.16}/><directionalLight position={[4,8,3]} intensity={.2}/>
+    <pointLight ref={lamp} position={[0,1.6,0]} color="#d7edff" intensity={5.5} distance={12} decay={2}/>
+    <Facility powered={powered}/><PowerCell position={[-6,1.2,-4]} collected={collected.current[0]}/><PowerCell position={[6,1.2,-11]} collected={collected.current[1]}/>
+    <Entity position={entity}/><Stars radius={65} depth={30} count={500} factor={2} fade speed={.2}/><PointerLockControls/>
+  </>;
+}
+export default function Game() {
+  const [status,setStatus]=useState<GameStatus>("briefing"),[cells,setCells]=useState(0),[powered,setPowered]=useState(false),[hint,setHint]=useState("FIND THE TWO POWER CELLS");
+  useEffect(()=>{const power=()=>setPowered(true);window.addEventListener("blackout:power",power);return()=>window.removeEventListener("blackout:power",power);},[]);
+  const start=useCallback(()=>{setStatus("playing");setCells(0);setPowered(false);setHint("FIND THE TWO POWER CELLS");},[]);
+  const active=status==="playing";
+  return <main className="game-shell">
+    <div className="topbar"><div className="brand"><span className="brand-mark">B</span><div><strong>PROJECT: BLACKOUT</strong><small>CONTAINMENT FACILITY // SECTOR 07</small></div></div><div className="top-status"><span className="live-dot"/> SYSTEM {powered?"ONLINE":"OFFLINE"}</div></div>
+    <section className="viewport">
+      <Canvas camera={{position:[0,1.65,13],fov:76}} shadows dpr={[1,1.6]}><Suspense fallback={null}><World powered={powered} cells={cells} setCells={setCells} setStatus={setStatus} setHint={setHint} active={active}/></Suspense></Canvas>
+      {active&&<><div className="crosshair">+</div><div className="hud-left"><div className="hud-label">PRIMARY OBJECTIVE</div><div className="objective">{powered?"REACH THE EXTRACTION DOOR":"RESTORE EMERGENCY POWER"}</div><div className="cell-count"><span className="cell-icon">◆</span> POWER CELLS <b>{cells}/2</b></div></div><div className="hud-right"><div className="hud-label">THREAT LEVEL</div><div className={powered?"threat high":"threat"}>{powered?"CRITICAL":"DORMANT"}</div><div className="hud-label second">FLASHLIGHT <b>F</b></div></div><div className="interaction-hint">{hint}</div><div className="bottom-hud"><span>W A S D <i>MOVE</i></span><span>SHIFT <i>RUN</i></span><span>E <i>INTERACT</i></span><span>F <i>LIGHT</i></span><span>CLICK <i>LOOK</i></span></div></>}
+      {status==="briefing"&&<div className="overlay"><div className="briefing-card"><div className="eyebrow">INCIDENT REPORT 07-19 // CLASSIFIED</div><h1>THE LIGHTS<br/><em>WENT OUT.</em></h1><p>Something is moving inside the facility. Emergency power is down. Find two power cells, restart the generator, and reach the extraction door.</p><div className="mission-list"><span>01 <b>LOCATE TWO POWER CELLS</b></span><span>02 <b>RESTORE EMERGENCY POWER</b></span><span>03 <b>GET TO EXTRACTION</b></span></div><button className="primary-button" onClick={start}>ENTER FACILITY <span>→</span></button><div className="fineprint">HEADPHONES RECOMMENDED · FIRST-PERSON EXPERIENCE</div></div></div>}
+      {(status==="escaped"||status==="caught")&&<div className="overlay"><div className="briefing-card result-card"><div className="eyebrow">FACILITY LOG // RUN COMPLETE</div><h1>{status==="escaped"?"YOU MADE IT.":"IT FOUND YOU."}</h1><p>{status==="escaped"?"Extraction successful. The incident is not over.":"Your signal has been lost. The facility remains sealed."}</p><button className="primary-button" onClick={start}>PLAY AGAIN <span>↻</span></button></div></div>}
+    </section>
+    <footer className="footer"><span>BLACKOUT PROTOCOL <b>v0.1.0</b></span><span>ALL SIGNALS LOST // DO NOT ENTER ALONE</span><span>© 2026 PROJECT BLACKOUT</span></footer>
+  </main>;
+}
