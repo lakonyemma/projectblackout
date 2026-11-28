@@ -39,7 +39,7 @@ function Facility({ powered }: { powered: boolean }) {
       <mesh position={[side*10.8,1.2,5]}><boxGeometry args={[1.5,2.4,1.5]}/><meshStandardMaterial color="#252d32"/></mesh>
       <pointLight position={[side*8,2.8,-4]} color={side===-1?"#397e9a":"#8b3942"} intensity={.65} distance={7}/>
     </group>)}
-    <pointLight position={[0,7.5,-9] intensity={powered?2.5:.15} color={powered?"#4bff9a":"#9b2525"} distance={14}/>
+    <pointLight position={[0,7.5,-9]} intensity={powered?2.5:.15} color={powered?"#4bff9a":"#9b2525"} distance={14}/>
     <pointLight position={[0,7.5,12]} intensity={.4} color="#8aa4b5" distance={16}/>
   </group>;
 }
@@ -111,7 +111,7 @@ function World({powered,cells,setCells,setStatus,setHint,active,cameraMode,onNav
     if(cameraMode==="first"){camera.position.copy(player.current);camera.rotation.order="YXZ";camera.rotation.y=yaw.current;camera.rotation.x=pitch.current;}
     else {camera.position.set(player.current.x+Math.sin(yaw.current)*4.2,player.current.y+2.25,player.current.z+Math.cos(yaw.current)*4.2);camera.lookAt(player.current.x,player.current.y+0.65,player.current.z);}
     if(avatar.current){avatar.current.position.set(player.current.x,0,player.current.z);avatar.current.rotation.y=yaw.current;}
-    if(lamp.current)lamp.current.intensity=lightOn?5.5:0;
+    if(lamp.current){lamp.current.intensity=lightOn?5.5:0;lamp.current.position.set(player.current.x,1.6,player.current.z);}
     const targets:[[number,number,number],[number,number,number]]=[[-6,1.2,-4],[6,1.2,-11]];
     targets.forEach((p,i)=>{if(!collected.current[i]&&player.current.distanceTo(new THREE.Vector3(...p))<1.65){collected.current[i]=true;setCells(Math.min(2,cellsRef.current+1));}});
     const gd=player.current.distanceTo(new THREE.Vector3(0,0,-9)),ed=player.current.distanceTo(new THREE.Vector3(0,0,-15.4));
