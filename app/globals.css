@@ -73,3 +73,5 @@
 .map-legend{font-size:6px;color:#7f929a}
 .nav-arrow{position:absolute;z-index:3;left:50%;top:66px;color:#ffd36a;font-size:23px;text-shadow:0 0 10px #ffb52e;pointer-events:none;transform-origin:center}
 @media(max-width:800px){.camera-switch{top:72px}.camera-switch button{padding:7px 9px;font-size:8px}.mini-map{top:110px;right:10px;width:104px;padding:5px}.nav-arrow{top:46%;font-size:25px}}
+
+.threat.safe{color:#7ee6b0;text-shadow:0 0 12px rgba(68,230,154,.55)}
