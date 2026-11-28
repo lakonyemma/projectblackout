@@ -83,6 +83,7 @@ function World({powered,cells,setCells,setStatus,setHint,active,cameraMode,onNav
   const [lightOn,setLightOn]=useState(true),[doors,setDoors]=useState([false,false,false,false,false,false]);
   const doorsRef=useRef(doors);
   useEffect(()=>{doorsRef.current=doors;},[doors]);
+  useEffect(()=>{if(lamp.current&&flashTarget.current){lamp.current.target=flashTarget.current;lamp.current.target.updateMatrixWorld();}},[]);
   useEffect(()=>{poweredRef.current=powered;},[powered]);
   useEffect(()=>{cellsRef.current=cells;},[cells]);
   useEffect(()=>{activeRef.current=active;},[active]);
@@ -173,7 +174,7 @@ export default function Game() {
   const resetJoystick=()=>{joystickPointer.current=null;window.dispatchEvent(new CustomEvent("blackout:joystick",{detail:{x:0,y:0}}));const knob=document.querySelector(".mobile-joystick span") as HTMLSpanElement|null;if(knob)knob.style.transform="translate(0,0)";};
   useEffect(()=>{const release=(event:PointerEvent)=>{if(joystickPointer.current===event.pointerId)resetJoystick();};const clear=()=>{resetJoystick();emitKey("ShiftLeft",false);emitKey("KeyE",false);};window.addEventListener("pointerup",release);window.addEventListener("pointercancel",release);window.addEventListener("blur",clear);document.addEventListener("visibilitychange",clear);return()=>{window.removeEventListener("pointerup",release);window.removeEventListener("pointercancel",release);window.removeEventListener("blur",clear);document.removeEventListener("visibilitychange",clear);};},[]);
   useEffect(()=>{const power=()=>setPowered(true);const hide=(e:Event)=>setIsHidden(!!(e as CustomEvent<boolean>).detail);window.addEventListener("blackout:power",power);window.addEventListener("blackout:hidden",hide);return()=>{window.removeEventListener("blackout:power",power);window.removeEventListener("blackout:hidden",hide);};},[]);
-  const start=useCallback(()=>{setRunId(v=>v+1);setStatus("playing");setCells(0);setPowered(false);setIsHidden(false);setDoors([false,false,false,false,false,false]);setHint("FIND THE TWO POWER CELLS");},[]);
+  const start=useCallback(()=>{setRunId(v=>v+1);setStatus("playing");setCells(0);setPowered(false);setIsHidden(false);setHint("FIND THE TWO POWER CELLS");},[]);
   const active=status==="playing";
   return <main className="game-shell">
     <div className="topbar"><div className="brand"><span className="brand-mark">B</span><div><strong>PROJECT: BLACKOUT</strong><small>CONTAINMENT FACILITY // SECTOR 07</small></div></div><div className="top-status"><span className="live-dot"/> SYSTEM {powered?"ONLINE":"OFFLINE"}</div></div>
