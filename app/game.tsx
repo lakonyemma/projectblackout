@@ -78,7 +78,7 @@ function World({powered,cells,setCells,setStatus,setHint,active,cameraMode,onNav
   const keys=useRef<Record<string,boolean>>({});
   const collected=useRef([false,false]);
   const poweredRef=useRef(powered),cellsRef=useRef(cells),activeRef=useRef(active);
-  const lastHint=useRef(0),lastInteract=useRef(false),lamp=useRef<THREE.PointLight>(null),powerStartedAt=useRef(0),hidden=useRef(false);
+  const lastHint=useRef(0),lastInteract=useRef(false),lamp=useRef<THREE.SpotLight>(null),flashTarget=useRef<THREE.Object3D>(null),powerStartedAt=useRef(0),hidden=useRef(false);
   const joystick=useRef({x:0,y:0}),lookDelta=useRef({x:0,y:0});
   const [lightOn,setLightOn]=useState(true),[doors,setDoors]=useState([false,false,false,false,false,false]);
   const doorsRef=useRef(doors);
@@ -126,7 +126,13 @@ function World({powered,cells,setCells,setStatus,setHint,active,cameraMode,onNav
     if(cameraMode==="first"){camera.position.copy(player.current);camera.rotation.order="YXZ";camera.rotation.y=yaw.current;camera.rotation.x=pitch.current;}
     else {camera.position.set(player.current.x+Math.sin(yaw.current)*4.2,player.current.y+2.25,player.current.z+Math.cos(yaw.current)*4.2);camera.lookAt(player.current.x,player.current.y+0.65,player.current.z);}
     if(avatar.current){avatar.current.position.set(player.current.x,0,player.current.z);avatar.current.rotation.y=yaw.current;}
-    if(lamp.current){lamp.current.intensity=lightOn?5.5:0;lamp.current.position.set(player.current.x,1.6,player.current.z);}
+    if(lamp.current&&flashTarget.current){
+      const direction=new THREE.Vector3(-Math.sin(yaw.current)*Math.cos(pitch.current),Math.sin(pitch.current),-Math.cos(yaw.current)*Math.cos(pitch.current)).normalize();
+      const origin=camera.position.clone().addScaledVector(direction,.25);
+      lamp.current.position.copy(origin);
+      flashTarget.current.position.copy(origin).addScaledVector(direction,18);
+      lamp.current.intensity=lightOn?42:0;
+    }
     const targets:[[number,number,number],[number,number,number]]=[[-6,1.2,-4],[6,1.2,-11]];
     targets.forEach((p,i)=>{if(!collected.current[i]&&player.current.distanceTo(new THREE.Vector3(...p))<1.65){collected.current[i]=true;setCells(Math.min(2,cellsRef.current+1));}});
     const gd=player.current.distanceTo(new THREE.Vector3(0,0,-9)),ed=player.current.distanceTo(new THREE.Vector3(0,0,-15.4));
@@ -154,7 +160,7 @@ function World({powered,cells,setCells,setStatus,setHint,active,cameraMode,onNav
   return <>
     <color attach="background" args={["#050709"]}/><fog attach="fog" args={["#080c10",7,28]}/>
     <ambientLight intensity={.16}/><directionalLight position={[4,8,3]} intensity={.2}/>
-    <pointLight ref={lamp} position={[0,1.6,0]} color="#d7edff" intensity={5.5} distance={12} decay={2}/>
+    <spotLight ref={lamp} position={[0,1.6,0]} color="#e3f3ff" intensity={42} distance={28} angle={0.43} penumbra={0.62} decay={1.35} castShadow/><object3D ref={flashTarget}/>
     <Facility powered={powered} doors={doors}/><PowerCell position={[-6,1.2,-4]} collected={collected.current[0]}/><PowerCell position={[6,1.2,-11]} collected={collected.current[1]}/>
     <Entity position={entity}/><group ref={avatar} visible={cameraMode==="third"}><mesh position={[0,1.05,0]}><capsuleGeometry args={[.32,.75,4,8]}/><meshStandardMaterial color="#b9c3c8" roughness={.8}/></mesh><mesh position={[0,1.85,0]}><sphereGeometry args={[.24,12,12]}/><meshStandardMaterial color="#d7c3aa" roughness={.9}/></mesh><mesh position={[0,.45,0]}><boxGeometry args={[.52,.18,.42]}/><meshStandardMaterial color="#303a40"/></mesh></group><Stars radius={65} depth={30} count={500} factor={2} fade speed={.2}/>
   </>;
