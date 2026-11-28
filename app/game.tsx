@@ -1,7 +1,7 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { PointerLockControls, Stars } from "@react-three/drei";
+import { Stars } from "@react-three/drei";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
@@ -125,7 +125,7 @@ function World({powered,cells,setCells,setStatus,setHint,active}:{powered:boolea
     <ambientLight intensity={.16}/><directionalLight position={[4,8,3]} intensity={.2}/>
     <pointLight ref={lamp} position={[0,1.6,0]} color="#d7edff" intensity={5.5} distance={12} decay={2}/>
     <Facility powered={powered}/><PowerCell position={[-6,1.2,-4]} collected={collected.current[0]}/><PowerCell position={[6,1.2,-11]} collected={collected.current[1]}/>
-    <Entity position={entity}/><Stars radius={65} depth={30} count={500} factor={2} fade speed={.2}/><PointerLockControls/>
+    <Entity position={entity}/><Stars radius={65} depth={30} count={500} factor={2} fade speed={.2}/>
   </>;
 }
 export default function Game() {
