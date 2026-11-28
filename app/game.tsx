@@ -64,7 +64,7 @@ function World({powered,cells,setCells,setStatus,setHint,active}:{powered:boolea
   useEffect(()=>{cellsRef.current=cells;},[cells]);
   useEffect(()=>{activeRef.current=active;},[active]);
   useEffect(()=>{
-    const down=(e:KeyboardEvent)=>{keys.current[e.code]=true;if(e.code==="KeyF")setLightOn(v=>!v);};
+    const down=(e:KeyboardEvent)=>{if(!keys.current[e.code]&&e.code==="KeyF")setLightOn(v=>!v);keys.current[e.code]=true;};
     const up=(e:KeyboardEvent)=>{keys.current[e.code]=false;};
     window.addEventListener("keydown",down);window.addEventListener("keyup",up);
     return()=>{window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);};
@@ -114,7 +114,7 @@ export default function Game() {
   const emitKey=(code:string,down:boolean)=>{window.dispatchEvent(new KeyboardEvent(down?"keydown":"keyup",{code,bubbles:true}));};
   const updateJoystick=(e:React.PointerEvent<HTMLDivElement>)=>{const dx=(e.clientX-joystickOrigin.current.x)/48,dy=(joystickOrigin.current.y-e.clientY)/48;const length=Math.max(1,Math.hypot(dx,dy));window.dispatchEvent(new CustomEvent("blackout:joystick",{detail:{x:dx/length*Math.min(1,length),y:dy/length*Math.min(1,length)}}));};
   useEffect(()=>{const power=()=>setPowered(true);window.addEventListener("blackout:power",power);return()=>window.removeEventListener("blackout:power",power);},[]);
-  const start=useCallback(()=>{setStatus("playing");setCells(0);setPowered(false);setHint("FIND THE TWO POWER CELLS");},[]);
+  const start=useCallback(()=>{setRunId(v=>v+1);setStatus("playing");setCells(0);setPowered(false);setHint("FIND THE TWO POWER CELLS");},[]);
   const active=status==="playing";
   return <main className="game-shell">
     <div className="topbar"><div className="brand"><span className="brand-mark">B</span><div><strong>PROJECT: BLACKOUT</strong><small>CONTAINMENT FACILITY // SECTOR 07</small></div></div><div className="top-status"><span className="live-dot"/> SYSTEM {powered?"ONLINE":"OFFLINE"}</div></div>
