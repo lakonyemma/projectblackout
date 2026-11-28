@@ -162,7 +162,7 @@ function World({powered,cells,setCells,cards,setCards,setStatus,setHint,active,c
     const investigating=now<noiseUntil.current&&!hidden.current;
     const destination=poweredRef.current&&!hidden.current?player.current:investigating?noisePosition.current:patrol[patrolIndex.current];
     const direction=destination.clone().sub(entity.current);direction.y=0;const distance=direction.length();
-    if(distance<1.1&&!poweredRef.current&&!investigating)patrolIndex.current=(patrolIndex.current+1)%patrol.length();
+    if(distance<1.1&&!poweredRef.current&&!investigating)patrolIndex.current=(patrolIndex.current+1)%patrol.length;
     const grace=poweredRef.current&&now-powerStartedAt.current<2200;
     if(distance>.12&&!grace&&!hidden.current){const speed=poweredRef.current?(keys.current.KeyC?0.72:(distance>8?1.65:1.35)):investigating?1.35:.72;entity.current.add(direction.normalize().multiplyScalar(dt*speed));}
     if(!hidden.current&&!grace&&distance<1.15&&(poweredRef.current||investigating))setStatus("caught");
